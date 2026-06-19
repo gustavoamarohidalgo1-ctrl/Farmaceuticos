@@ -1,0 +1,32 @@
+route:
+  group_by: ["alertname", "severity"]
+  group_interval: 5m
+  group_wait: 30s
+  receiver: farmacia-vida-operaciones
+  repeat_interval: 2h
+
+receivers:
+  - name: farmacia-vida-operaciones
+    email_configs:
+      - to: operaciones@farmaciavida.pe
+        from: alertas@farmaciavida.pe
+        smarthost: smtp.example.com:587
+        auth_username: alertas@farmaciavida.pe
+        auth_password: ${SMTP_ALERT_PASSWORD}
+        send_resolved: true
+    slack_configs:
+      - api_url: ${SLACK_WEBHOOK_URL}
+        channel: "#farmacia-vida-alertas"
+        send_resolved: true
+        title: "{{ .CommonLabels.alertname }} - {{ .CommonLabels.severity }}"
+        text: "{{ range .Alerts }}{{ .Annotations.summary }}: {{ .Annotations.description }}\n{{ end }}"
+    webhook_configs:
+      - url: ${WHATSAPP_ALERT_WEBHOOK_URL}
+        send_resolved: true
+
+inhibit_rules:
+  - source_matchers:
+      - severity = critical
+    target_matchers:
+      - severity = warning
+    equal: ["alertname"]

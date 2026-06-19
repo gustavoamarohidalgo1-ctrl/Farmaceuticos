@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Farmacia Vida Admin</title>
+    <link rel="stylesheet" href="/admin/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="topbar">
+        <div>
+          <p class="eyebrow">Farmacia Vida</p>
+          <h1>Panel administrativo</h1>
+        </div>
+        <div class="session">
+          <span id="apiState">API local</span>
+          <span id="userRole" class="pill">Sin sesion</span>
+          <button id="logoutButton" class="ghost hidden">Salir</button>
+        </div>
+      </section>
+
+      <section id="loginPanel" class="panel login">
+        <h2>Ingreso operativo</h2>
+        <label>
+          Correo
+          <input id="emailInput" placeholder="admin@farmaciavida.pe" autocomplete="username" />
+        </label>
+        <label>
+          Contrasena
+          <input id="passwordInput" type="password" autocomplete="current-password" />
+        </label>
+        <button id="loginButton">Entrar</button>
+        <p id="loginMessage" class="message"></p>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <section class="metrics">
+          <article><span>Pedidos</span><strong id="metricOrders">0</strong></article>
+          <article><span>Ventas</span><strong id="metricSales">S/ 0.00</strong></article>
+          <article><span>Pagados</span><strong id="metricPaid">0</strong></article>
+          <article><span>Stock bajo</span><strong id="metricLowStock">0</strong></article>
+          <article><span>Cancelados</span><strong id="metricCancelled">0%</strong></article>
+          <article><span>Errores 5xx</span><strong id="metricErrors">0</strong></article>
+          <article><span>Alertas</span><strong id="metricAlerts">0</strong></article>
+        </section>
+
+        <section class="panel filters">
+          <input id="orderSearch" placeholder="Pedido, cliente o telefono" />
+          <input id="dateFrom" type="date" />
+          <input id="dateTo" type="date" />
+          <select id="statusFilter">
+            <option value="">Estado</option>
+            <option>Pendiente</option>
+            <option>Confirmado</option>
+            <option>Preparando</option>
+            <option>En camino</option>
+            <option>Entregado</option>
+            <option>Cancelado</option>
+          </select>
+          <select id="paymentFilter">
+            <option value="">Pago</option>
+            <option>Pendiente</option>
+            <option>Pendiente verificacion</option>
+            <option>En revision</option>
+            <option>Pagado</option>
+            <option>Rechazado</option>
+          </select>
+          <select id="prescriptionFilter">
+            <option value="">Receta</option>
+            <option>En revision</option>
+            <option>Aprobada</option>
+            <option>Rechazada</option>
+            <option>No requiere</option>
+          </select>
+          <select id="branchFilter">
+            <option value="">Sucursal</option>
+          </select>
+          <button id="refreshButton" class="ghost">Actualizar</button>
+          <button id="salesCsvButton" class="ghost" type="button">CSV ventas</button>
+        </section>
+
+        <nav class="tabs" aria-label="Secciones de administracion">
+          <button class="tab active" data-tab="ordersTab">Pedidos</button>
+          <button class="tab" data-tab="pharmacyTab">Farmacia</button>
+          <button class="tab" data-tab="posTab">Mostrador</button>
+          <button class="tab" data-tab="productsTab">Inventario</button>
+          <button class="tab" data-tab="pricingTab">Precios</button>
+          <button class="tab" data-tab="purchasesTab">Compras</button>
+          <button class="tab" data-tab="cashTab">Caja</button>
+          <button class="tab" data-tab="tasksTab">Tareas</button>
+          <button class="tab" data-tab="usersTab">Usuarios</button>
+          <button class="tab" data-tab="reportsTab">Reportes</button>
+          <button class="tab" data-tab="securityTab">Seguridad</button>
+          <button class="tab" data-tab="notificationsTab">Notificaciones</button>
+        </nav>
+
+        <section id="ordersTab" class="tab-panel">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Pedidos, recetas y evidencias</h2>
+              <span id="ordersCount" class="muted">0 pedidos</span>
+            </div>
+            <div id="ordersList" class="orders"></div>
+            <div id="ordersPager" class="pager"></div>
+          </article>
+        </section>
+
+        <section id="pharmacyTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Recetas pendientes</h2>
+              <div id="pharmacyPendingList" class="table"></div>
+            </article>
+            <article class="panel">
+              <h2>Libro controlado</h2>
+              <div id="regulatedHistoryList" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="posTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Venta mostrador</h2>
+              <label
+                >Producto o codigo<input id="posProductCode" placeholder="paracetamol"
+              /></label>
+              <label
+                >Cantidad<input id="posQuantity" type="number" min="1" step="1" value="1"
+              /></label>
+              <label>Sucursal<select id="posBranch"></select></label>
+              <label
+                >Metodo de pago
+                <select id="posPaymentMethod">
+                  <option>Efectivo</option>
+                  <option>Yape/Plin</option>
+                  <option>Tarjeta</option>
+                </select>
+              </label>
+              <label>Cliente<input id="posCustomerName" value="Venta mostrador" /></label>
+              <button id="createPosSaleButton">Cobrar</button>
+              <p id="posMessage" class="message"></p>
+            </article>
+            <article class="panel">
+              <h2>Ultimas ventas mostrador</h2>
+              <div id="posSalesList" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="productsTab" class="tab-panel hidden">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>Productos y stock</h2>
+              <div class="inline-tools">
+                <input id="productSearch" placeholder="Buscar producto, laboratorio o sintoma" />
+                <select id="productFilter">
+                  <option>Todos</option>
+                  <option>Bajo stock</option>
+                  <option>Receta</option>
+                  <option>Controlado</option>
+                  <option>Oferta</option>
+                </select>
+              </div>
+            </div>
+            <div id="productsTable" class="table"></div>
+            <div id="productsPager" class="pager"></div>
+          </article>
+        </section>
+
+        <section id="pricingTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Regla de precio</h2>
+              <label>Producto<input id="priceProductId" placeholder="paracetamol" /></label>
+              <label>Sucursal<select id="priceBranch"></select></label>
+              <label
+                >Canal
+                <select id="priceChannel">
+                  <option value="delivery">Delivery</option>
+                  <option value="pos">Mostrador</option>
+                  <option value="web">Web</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="pickup">Recojo</option>
+                </select>
+              </label>
+              <label>Precio<input id="priceValue" type="number" min="0" step="0.01" /></label>
+              <label>Motivo<input id="priceReason" /></label>
+              <button id="createPriceRuleButton">Guardar regla</button>
+            </article>
+            <article class="panel">
+              <h2>Historial de precios</h2>
+              <div id="priceRulesList" class="table"></div>
+              <div id="priceHistoryList" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="purchasesTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Sugerencias de compra</h2>
+              <div id="purchaseSuggestions" class="table"></div>
+            </article>
+            <article class="panel">
+              <h2>Recibir mercaderia</h2>
+              <label>Orden<input id="purchaseReceiveId" placeholder="po-..." /></label>
+              <label>Producto<input id="purchaseProductId" placeholder="paracetamol" /></label>
+              <label
+                >Cantidad<input id="purchaseQuantity" type="number" min="1" step="1" value="1"
+              /></label>
+              <label>Lote<input id="purchaseLot" placeholder="LOT-001" /></label>
+              <label>Vence<input id="purchaseExpiresAt" type="date" /></label>
+              <button id="receivePurchaseButton">Registrar recepcion</button>
+              <div id="purchaseOrdersList" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="cashTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Abrir caja</h2>
+              <label>Sucursal<select id="cashBranch"></select></label>
+              <label
+                >Monto inicial<input id="cashOpening" type="number" min="0" step="0.01" value="100"
+              /></label>
+              <button id="openCashButton">Abrir caja</button>
+            </article>
+            <article class="panel">
+              <h2>Sesiones de caja</h2>
+              <div id="cashSessions" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="tasksTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Nueva tarea</h2>
+              <label>Titulo<input id="taskTitle" /></label>
+              <label
+                >Area
+                <select id="taskArea">
+                  <option value="farmacia">Farmacia</option>
+                  <option value="almacen">Almacen</option>
+                  <option value="caja">Caja</option>
+                  <option value="reparto">Reparto</option>
+                </select>
+              </label>
+              <label
+                >Prioridad
+                <select id="taskPriority">
+                  <option value="media">Media</option>
+                  <option value="alta">Alta</option>
+                  <option value="baja">Baja</option>
+                </select>
+              </label>
+              <label>Asignado<input id="taskAssignee" placeholder="farmaceutico-demo" /></label>
+              <label>Vence<input id="taskDueAt" type="datetime-local" /></label>
+              <button id="createTaskButton">Crear tarea</button>
+            </article>
+            <article class="panel">
+              <h2>Tareas internas</h2>
+              <div id="tasksList" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="usersTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Crear usuario interno</h2>
+              <label>Nombre<input id="employeeName" /></label>
+              <label>Correo<input id="employeeEmail" type="email" /></label>
+              <label
+                >Contrasena<input
+                  id="employeePassword"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Minimo 6 caracteres"
+              /></label>
+              <label
+                >Rol
+                <select id="employeeRole">
+                  <option value="pharmacist">Farmaceutico</option>
+                  <option value="cashier">Cajero</option>
+                  <option value="warehouse">Almacen</option>
+                  <option value="supervisor">Supervisor</option>
+                  <option value="auditor">Auditor</option>
+                  <option value="delivery">Repartidor</option>
+                </select>
+              </label>
+              <label>Sucursal<select id="employeeBranch"></select></label>
+              <button id="createEmployeeButton">Crear usuario</button>
+            </article>
+            <article class="panel">
+              <h2>Usuarios internos</h2>
+              <div id="employeesTable" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="reportsTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <div class="panel-head">
+                <h2>Reportes y salud</h2>
+                <button id="auditCsvButton" class="ghost" type="button">CSV auditoria</button>
+              </div>
+              <div id="reportCards" class="report-grid"></div>
+              <h2>Indicadores</h2>
+              <div id="businessIndicators" class="table"></div>
+              <h2>Automatizaciones</h2>
+              <div id="automationAlerts" class="table"></div>
+              <button id="runAutomationsButton" class="ghost" type="button">Revisar alertas</button>
+              <div id="healthPanel" class="health"></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head">
+                <h2>Auditoria</h2>
+                <div class="inline-tools">
+                  <input id="auditActionFilter" placeholder="Accion" />
+                  <select id="auditSeverityFilter">
+                    <option value="">Severidad</option>
+                    <option value="info">info</option>
+                    <option value="critical">critical</option>
+                  </select>
+                </div>
+              </div>
+              <div id="auditTable" class="table"></div>
+              <div id="auditPager" class="pager"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="securityTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Datos sensibles</h2>
+              <div id="privacyAlertsList" class="table"></div>
+              <div id="privacyLogList" class="table"></div>
+            </article>
+            <article class="panel">
+              <h2>Caducidad y caja</h2>
+              <div id="expiryAlertsList" class="table"></div>
+              <div id="cashShiftsList" class="table"></div>
+            </article>
+          </section>
+        </section>
+
+        <section id="notificationsTab" class="tab-panel hidden">
+          <section class="split">
+            <article class="panel">
+              <h2>Reenviar notificacion</h2>
+              <label>Usuario<input id="notificationUserId" placeholder="cliente-demo" /></label>
+              <label>Titulo<input id="notificationTitle" value="Farmacia Vida" /></label>
+              <label>Mensaje<textarea id="notificationBody" rows="4"></textarea></label>
+              <button id="resendNotificationButton">Enviar</button>
+            </article>
+            <article class="panel">
+              <h2>Plantilla</h2>
+              <label>Evento<input id="templateEvent" value="order_confirmed" /></label>
+              <label>Titulo<input id="templateTitle" /></label>
+              <label>Mensaje<textarea id="templateBody" rows="4"></textarea></label>
+              <label class="check"
+                ><input id="templateActive" type="checkbox" checked /> Activa</label
+              >
+              <button id="saveTemplateButton">Guardar plantilla</button>
+            </article>
+          </section>
+          <section class="split lower">
+            <article class="panel">
+              <h2>Historial</h2>
+              <div id="notificationsList" class="table"></div>
+            </article>
+            <article class="panel">
+              <h2>Plantillas</h2>
+              <div id="templatesList" class="table"></div>
+            </article>
+          </section>
+        </section>
+      </section>
+    </main>
+    <script src="/admin/app.js"></script>
+  </body>
+</html>

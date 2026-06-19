@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Worker smoke checks
+        run: |
+          npm run outbox:tick
+          npm run retention:run
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Web E2E
+        run: npm run e2e:web
+
+      - name: Expo Web Visual Smoke
+        run: npm run e2e:expo
+
+      - name: Upload Expo screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: expo-web-screenshots
+          path: test-results/expo-web-*.png
+          if-no-files-found: ignore
+
+      - name: Security audit
+        run: npm run audit:high
+
+      - name: Storage staging check smoke
+        env:
+          ALLOW_LOCAL_STORAGE_STAGING_CHECK: "true"
+          STORAGE_DRIVER: local
+        run: npm run storage:staging-check
+
+      - name: Optional external storage staging check
+        if: env.STORAGE_STAGING_CHECK == 'true'
+        run: npm run storage:staging-check
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: farmacia_vida_test
+          POSTGRES_USER: farmacia
+          POSTGRES_PASSWORD: farmacia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U farmacia -d farmacia_vida_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://farmacia:farmacia@localhost:5432/farmacia_vida_test
+      DATABASE_SSL: "false"
+      PERSISTENCE_DRIVER: postgres
+      JWT_SECRET: ci-postgres-jwt-secret-with-enough-length
+      REFRESH_TOKEN_SECRET: ci-postgres-refresh-secret-with-enough-length
+      PAYMENT_WEBHOOK_SECRET: ci-postgres-payment-secret-with-enough-length
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Postgres runtime test
+        run: KEEP_POSTGRES_TEST_MEDIA=true npm run test:postgres:auto
+
+      - name: Production readiness smoke
+        env:
+          EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS: "false"
+          EXPO_PUBLIC_ENABLE_LOCAL_AUTH_FALLBACK: "false"
+          FEATURE_REQUIRE_EXTERNAL_STORAGE: "true"
+          PAYMENT_CHECKOUT_BASE_URL: https://payments.example.test/checkout
+          PAYMENT_PROVIDER: culqi
+          PAYMENT_PROVIDER_MODE: production
+          PUBLIC_APP_URL: https://farmacia.example.test
+          REQUIRE_PRIVILEGED_2FA: "true"
+          STORAGE_DRIVER: s3
+        run: npm run prod:readiness
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Postgres restore drill
+        env:
+          POSTGRES_RESTORE_FILE: backups/ci-postgres.dump
+          RESTORE_DRILL_DATABASE_URL: postgres://farmacia:farmacia@localhost:5432/farmacia_vida_restore
+        run: |
+          mkdir -p backups
+          BACKUP_DIR=backups npm run backup:storage:manifest
+          pg_dump --format=custom --no-owner "$DATABASE_URL" > "$POSTGRES_RESTORE_FILE"
+          psql postgres://farmacia:farmacia@localhost:5432/postgres -c "drop database if exists farmacia_vida_restore;"
+          psql postgres://farmacia:farmacia@localhost:5432/postgres -c "create database farmacia_vida_restore;"
+          STORAGE_MANIFEST_FILE="$(ls -t backups/storage-manifest-*.json | head -1)" RESTORE_DRILL_REQUIRE_STORAGE_MANIFEST=true RESTORE_DRILL_VALIDATE_PRIVATE_FILES=true npm run restore:drill
+
+      - name: Postgres outbox tick
+        run: npm run outbox:tick

@@ -1,0 +1,47 @@
+groups:
+  - name: farmacia-vida
+    rules:
+      - alert: FarmaciaVidaHttp5xxRateHigh
+        expr: increase(farmacia_errors_total[5m]) / clamp_min(increase(farmacia_requests_total[5m]), 1) > 0.02
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Errores 5xx sobre 2%"
+          description: "La API esta devolviendo demasiados errores 5xx en los ultimos 5 minutos."
+
+      - alert: FarmaciaVidaLatencyP95High
+        expr: max(farmacia_route_duration_ms_avg) > 1500
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latencia p95 alta"
+          description: "La latencia p95 supera 1.5s durante 10 minutos."
+
+      - alert: FarmaciaVidaPaymentFailuresHigh
+        expr: farmacia_failed_payments_total > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pagos fallidos elevados"
+          description: "Hay mas de 5 pagos fallidos/rechazados en 10 minutos."
+
+      - alert: FarmaciaVidaStockCritical
+        expr: farmacia_low_stock_products_total > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Stock critico activo"
+          description: "Hay productos por debajo del umbral configurado."
+
+      - alert: FarmaciaVidaStorageUnavailable
+        expr: farmacia_readiness_check_ok{name=~"upload_storage|external_storage"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Storage privado no disponible"
+          description: "La lectura/escritura de recetas, comprobantes o evidencias puede fallar."

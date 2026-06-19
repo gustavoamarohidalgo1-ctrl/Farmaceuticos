@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Farmacia Vida Portal</title>
+    <link rel="stylesheet" href="/portal/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Farmacia Vida</p>
+          <h1>Portal del cliente</h1>
+        </div>
+        <button id="logoutButton" class="ghost hidden">Salir</button>
+      </header>
+
+      <section id="loginPanel" class="panel login">
+        <h2>Ingreso</h2>
+        <label>Correo<input id="emailInput" placeholder="cliente@farmaciavida.pe" autocomplete="username" /></label>
+        <label>Contrasena<input id="passwordInput" type="password" autocomplete="current-password" /></label>
+        <button id="loginButton">Entrar</button>
+        <p id="loginMessage" class="message"></p>
+      </section>
+
+      <section id="portalPanel" class="hidden">
+        <section class="panel hero">
+          <div>
+            <p class="eyebrow">Catalogo</p>
+            <h2 id="customerName">Cliente</h2>
+          </div>
+          <div class="search">
+            <input id="productSearch" placeholder="Buscar medicamento, laboratorio o sintoma" />
+            <button id="refreshButton" class="ghost">Actualizar</button>
+          </div>
+        </section>
+
+        <section class="grid">
+          <article class="panel">
+            <h2>Productos</h2>
+            <div id="productsList" class="cards"></div>
+          </article>
+          <article class="panel">
+            <h2>Carrito</h2>
+            <div id="cartList" class="table"></div>
+            <button id="checkoutButton">Crear pedido</button>
+            <button id="pickupButton" class="ghost">Reservar recojo</button>
+            <p id="cartMessage" class="message"></p>
+          </article>
+        </section>
+
+        <section class="panel">
+          <h2>Mis pedidos</h2>
+          <div id="ordersList" class="table"></div>
+        </section>
+      </section>
+    </main>
+    <script src="/portal/app.js"></script>
+  </body>
+</html>

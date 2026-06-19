@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: farmacia_vida
+      POSTGRES_USER: farmacia
+      POSTGRES_PASSWORD: farmacia
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farmacia -d farmacia_vida"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  api:
+    build: .
+    command: sh -c "npm run db:migrate && npm run db:seed:postgres && npm run api"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      API_PORT: 4000
+      CORS_ORIGINS: http://localhost:4000,http://localhost:8083
+      DATABASE_SSL: "false"
+      DATABASE_URL: postgres://farmacia:farmacia@postgres:5432/farmacia_vida
+      EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS: "false"
+      EXPO_PUBLIC_ENABLE_LOCAL_AUTH_FALLBACK: "false"
+      JWT_SECRET: local-docker-jwt-secret-with-enough-length
+      NODE_ENV: development
+      PAYMENT_WEBHOOK_SECRET: local-docker-payment-secret-with-enough-length
+      PERSISTENCE_DRIVER: postgres
+      PUBLIC_APP_URL: http://localhost:4000
+      REFRESH_TOKEN_SECRET: local-docker-refresh-secret-with-enough-length
+      STORAGE_DRIVER: local
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "server/scripts/smoke.js", "http://localhost:4000"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
